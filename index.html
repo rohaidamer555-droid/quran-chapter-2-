@@ -44,6 +44,7 @@ header.top p{margin:4px 0 0;color:var(--soft);font-size:14px}
 .btn:focus-visible,.w:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .go{display:flex;gap:4px}.go input{width:70px;min-height:40px;border:1px solid var(--line);border-radius:20px;padding:0 10px;background:var(--card);font-size:16px}
 select.btn{appearance:none;padding-right:12px}
+a.btn{display:inline-flex;align-items:center;text-decoration:none}
 .resume{display:none;margin:10px auto 0;text-align:center}
 .bism{font:400 calc(var(--ar)*1.05)/2 'Amiri Quran',serif;text-align:center;margin:18px 0 6px;direction:rtl}
 .juz{text-align:center;color:var(--gold);font:700 15px Amiri,serif;margin:26px 0 6px;letter-spacing:.02em}
@@ -90,6 +91,7 @@ footer{color:var(--soft);font-size:13px;text-align:center;padding:30px 0 calc(90
   <div class="resume" id="resume"><button class="btn" id="resumeBtn"></button></div>
 </header>
 <div class="bar"><div class="wrap row">
+  <a class="btn" id="home" href="/" aria-label="All surahs">☰ Surahs</a>
   <button class="btn" id="smaller" aria-label="Smaller Arabic">A−</button>
   <button class="btn" id="bigger" aria-label="Bigger Arabic">A+</button>
   <button class="btn" id="tWord" aria-pressed="false">Under each word</button>
