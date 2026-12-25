@@ -44,7 +44,7 @@ header.top p{margin:4px 0 0;color:var(--soft);font-size:14px}
 .btn:focus-visible,.w:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .go{display:flex;gap:4px}.go input{width:70px;min-height:40px;border:1px solid var(--line);border-radius:20px;padding:0 10px;background:var(--card);font-size:16px}
 select.btn{appearance:none;padding-right:12px}
-a.btn{display:inline-flex;align-items:center;text-decoration:none}
+a.btn{display:inline-flex;align-items:center;text-decoration:none;color:inherit}
 .resume{display:none;margin:10px auto 0;text-align:center}
 .bism{font:400 calc(var(--ar)*1.05)/2 'Amiri Quran',serif;text-align:center;margin:18px 0 6px;direction:rtl}
 .juz{text-align:center;color:var(--gold);font:700 15px Amiri,serif;margin:26px 0 6px;letter-spacing:.02em}
@@ -87,7 +87,7 @@ footer{color:var(--soft);font-size:13px;text-align:center;padding:30px 0 calc(90
   <div class="ar">سُورَةُ البَقَرَة</div>
   <h1>Surah Al-Baqarah</h1>
   <p>The Cow · 286 verses · Tap any word to hear it</p>
-  <div class="off" id="off" hidden><p id="offMsg"></p><button class="btn" id="offBtn">Download for offline (85 MB)</button><div class="prog" id="prog"><i id="progBar"></i></div></div>
+  <div class="off" id="off" hidden><p id="offMsg"></p><button class="btn" id="offBtn">Download for offline (129 MB)</button><div class="prog" id="prog"><i id="progBar"></i></div></div>
   <div class="resume" id="resume"><button class="btn" id="resumeBtn"></button></div>
 </header>
 <div class="bar"><div class="wrap row">
@@ -97,6 +97,7 @@ footer{color:var(--soft);font-size:13px;text-align:center;padding:30px 0 calc(90
   <button class="btn" id="tWord" aria-pressed="false">Under each word</button>
   <button class="btn" id="tMean" aria-pressed="false">Meaning</button>
   <button class="btn" id="tCont" aria-pressed="true">Auto next</button>
+  <select class="btn" id="lang" aria-label="Which audio to play"><option value="a">Audio: Arabic</option><option value="ae">Arabic + English</option><option value="au">Arabic + Urdu اردو</option><option value="aeu">Arabic + English + Urdu</option><option value="e">English only</option><option value="u">Urdu only اردو</option></select>
   <select class="btn" id="rep" aria-label="Repeat each verse"><option value="1">Repeat ×1</option><option value="2">Repeat ×2</option><option value="3">Repeat ×3</option><option value="5">Repeat ×5</option></select>
   <form class="go" id="go"><input id="goN" type="number" min="1" max="286" inputmode="numeric" placeholder="Verse" aria-label="Go to verse"><button class="btn">Go</button></form>
 </div></div>
@@ -104,7 +105,7 @@ footer{color:var(--soft);font-size:13px;text-align:center;padding:30px 0 calc(90
   <div class="bism">بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</div>
   <div id="list"><div class="load" id="load">Loading verses…</div></div>
 </main>
-<footer class="wrap">Arabic text and word-by-word data: Quran.com · Verse recitation: Mishary Rashid Alafasy · Transliteration and Sahih International meaning: AlQuran.cloud</footer>
+<footer class="wrap">Arabic text and word-by-word data: Quran.com · Verse recitation: Mishary Rashid Alafasy · English audio: Ibrahim Walk (Sahih International) · Urdu audio: Shamshad Ali Khan (Fateh Muhammad Jalandhry), from EveryAyah.com · Transliteration and Sahih International meaning: AlQuran.cloud</footer>
 <div class="tip" id="tip"></div>
 <div class="player" id="player"><span id="pLabel">Verse 1</span>
   <button class="ic" id="pPrev" aria-label="Previous verse"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
@@ -119,7 +120,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const arNum=n=>String(n).replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]);
 const PLAY='<path d="M7 5v14l12-7z"/>',PAUSE='<path d="M6 5h4v14H6zM14 5h4v14h-4z"/>';
 const store={get(k,d){try{const v=localStorage.getItem('baq-'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('baq-'+k,JSON.stringify(v))}catch(e){}}};
-let D=[],size=store.get('size',null),cur=0,repLeft=0;
+let D=[],size=store.get('size',null),cur=0,queue=[],qi=0,loading=false,run=0;
 const root=document.documentElement;
 if(size)root.style.setProperty('--ar',size+'px');
 const audio=new Audio();audio.preload='none';
@@ -144,7 +145,7 @@ async function seekPlay(a,f,t,onwait){
 }
 setInterval(()=>{
   if(wEl&&!wAud.paused&&wAud.currentTime>=wEnd){wAud.pause();wEl.classList.remove('play');wEl=null}
-  if(cur&&!audio.paused&&audio.currentTime>=vEnd){audio.pause();verseDone()}
+  if(cur&&!audio.paused&&audio.currentTime>=vEnd){audio.pause();partDone()}
 },40);
 
 function render(){
@@ -189,28 +190,52 @@ function playVerse(n,scroll){
   if(n<1||n>286)return stopVerse(true);
   stopWord();
   document.querySelectorAll('.v.on').forEach(x=>x.classList.remove('on'));
-  cur=n;repLeft=+$('rep').value-1;
+  cur=n;
   const el=$('v'+n);el.classList.add('on');
   if(scroll)el.scrollIntoView({behavior:'smooth',block:'start'});
   startVerse();
-  $('pLabel').textContent='Verse '+n;$('player').classList.add('show');
+  $('player').classList.add('show');
   saveSpot(n);setIcons();
 }
 function stopVerse(hide){
-  audio.pause();
+  run++;token++;if(loading){loading=false;vEnd=0}audio.pause();
   if(hide){cur=0;$('player').classList.remove('show');document.querySelectorAll('.v.on').forEach(x=>x.classList.remove('on'))}
   setIcons();
 }
 audio.addEventListener('play',setIcons);audio.addEventListener('pause',setIcons);
-function startVerse(){const v=D[cur-1],n=cur;vEnd=Infinity;
-  seekPlay(audio,'v'+v.a[0]+'.mp3',Math.max(0,v.a[1]+LAG-0.02),()=>{$('pLabel').textContent='Loading audio…'})
-  .then(ok=>{if(ok&&cur===n){vEnd=v.a[1]+LAG+v.a[2]+0.05;$('pLabel').textContent='Verse '+n;const nx=D[Math.min(285,n+19)];blobUrl('v'+nx.a[0]+'.mp3').catch(()=>{})}})
-  .catch(()=>{if(cur===n)$('pLabel').textContent='Verse '+n+' · no connection'})}
-function verseDone(){
-  if(repLeft>0){repLeft--;startVerse();return}
-  if($('tCont').getAttribute('aria-pressed')==='true'&&cur<286)playVerse(cur+1,true);else stopVerse(false);
+/* one verse = a queue of parts: a = Arabic, e = English, u = Urdu */
+const LNAME={a:'',e:' · English',u:' · Urdu'};
+let TR=null,trWait=null;
+const loadTR=()=>TR?Promise.resolve(TR):trWait||(trWait=fetch('tr.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(d=>TR=d).catch(e=>{trWait=null;throw e}));
+const partOf=(c,n)=>c==='a'?Promise.resolve(['v'+D[n-1].a[0]+'.mp3',D[n-1].a[1],D[n-1].a[2]]):loadTR().then(t=>{const x=t[c][n-1];return [c+x[0]+'.mp3',x[1],x[2]]});
+function startVerse(){
+  // with a translation: the Arabic repeats, then the meaning plays once
+  const p=$('lang').value.split(''),r=+$('rep').value,rest=p.filter(c=>c!=='a');
+  queue=p.includes('a')?[...Array(r).fill('a'),...rest]:Array(r).fill(rest).flat();
+  qi=0;playPart();
 }
-audio.addEventListener('ended',()=>{if(cur&&audio.src.startsWith('blob:'))verseDone()});
+function playPart(){
+  const n=cur,c=queue[qi],my=++run;token++;audio.pause();vEnd=Infinity;loading=true;
+  $('pLabel').textContent='Verse '+n+LNAME[c];
+  partOf(c,n).then(([f,st,d])=>{
+    if(my!==run)return;
+    return seekPlay(audio,f,Math.max(0,st+LAG-0.02),()=>{$('pLabel').textContent='Loading audio…'}).then(ok=>{
+      if(!ok||my!==run)return;
+      loading=false;vEnd=st+LAG+d+0.05;$('pLabel').textContent='Verse '+n+LNAME[c];
+      for(const x of new Set(queue))for(const m of [n,Math.min(D.length,n+20)])partOf(x,m).then(q=>blobUrl(q[0])).catch(()=>{});
+    });
+  }).catch(()=>{
+    if(my!==run)return;
+    loading=false;
+    if(c!=='a'&&queue.includes('a')){partDone();return} // translation not saved and no internet: carry on in Arabic
+    $('pLabel').textContent='Verse '+n+LNAME[c]+' · no connection';
+  });
+}
+function partDone(){if(qi<queue.length-1){qi++;playPart()}else verseDone()}
+function verseDone(){
+  if($('tCont').getAttribute('aria-pressed')==='true'&&cur<D.length)playVerse(cur+1,true);else stopVerse(false);
+}
+audio.addEventListener('ended',()=>{if(cur&&!loading&&audio.src.startsWith('blob:'))partDone()});
 wAud.addEventListener('ended',()=>{if(wAud.src.startsWith('blob:'))stopWord()});
 
 /* reading spot */
@@ -225,7 +250,7 @@ document.addEventListener('click',e=>{
   const w=e.target.closest('.w');
   if(w){const n=+w.dataset.v,i=+w.dataset.i,d=D[n-1];playWord(n,i,w);showTip(w,d.w[i][1],d.w[i][2]||'');return}
   const b=e.target.closest('.vplay');
-  if(b){const n=+b.dataset.n;if(cur===n&&!audio.paused)audio.pause();else if(cur===n&&audio.currentTime<vEnd-0.1)audio.play();else playVerse(n,false)}
+  if(b){const n=+b.dataset.n;if(cur===n&&!audio.paused)audio.pause();else if(cur===n&&!loading&&audio.currentTime<vEnd-0.1)audio.play();else playVerse(n,false)}
 });
 document.addEventListener('keydown',e=>{const w=e.target.closest&&e.target.closest('.w');if(w&&(e.key==='Enter'||e.key===' ')){e.preventDefault();w.click()}});
 function toggle(id,key,cls,target){
@@ -234,17 +259,21 @@ function toggle(id,key,cls,target){
   apply(on);b.addEventListener('click',()=>apply(b.getAttribute('aria-pressed')!=='true'));
 }
 toggle('tWord','word','wt',$('list'));toggle('tMean','mean','showmn',$('list'));toggle('tCont','cont');
+const LK='quran-lang'; // shared by every surah
+try{const l=localStorage.getItem(LK);if(l&&[...$('lang').options].some(o=>o.value===l))$('lang').value=l}catch(e){}
+$('lang').addEventListener('change',e=>{try{localStorage.setItem(LK,e.target.value)}catch(x){}if(cur&&(loading||!audio.paused))startVerse()});
 $('rep').value=store.get('rep','1');$('rep').addEventListener('change',e=>store.set('rep',e.target.value));
 const fs=d=>{const c=parseFloat(getComputedStyle(root).getPropertyValue('--ar'))||36;const v=Math.min(64,Math.max(22,c+d));root.style.setProperty('--ar',v+'px');store.set('size',v)};
 $('smaller').onclick=()=>fs(-3);$('bigger').onclick=()=>fs(3);
 $('go').addEventListener('submit',e=>{e.preventDefault();goTo(+$('goN').value);$('goN').blur()});
-$('pToggle').onclick=()=>{if(!cur)return;if(audio.paused){if(audio.currentTime>=vEnd-0.1)startVerse();else audio.play().catch(()=>{})}else audio.pause()};
+$('pToggle').onclick=()=>{if(!cur||loading)return;if(audio.paused){if(audio.currentTime>=vEnd-0.1)startVerse();else audio.play().catch(()=>{})}else audio.pause()};
 $('pPrev').onclick=()=>playVerse(Math.max(1,cur-1),true);
 $('pNext').onclick=()=>playVerse(cur+1,true);
 $('pStop').onclick=()=>stopVerse(true);
 
 /* offline */
 const AUD=[];for(let k=0;k<15;k++)AUD.push('v'+k+'.mp3','w'+k+'.mp3');
+const NT=8;for(let k=0;k<NT;k++)AUD.push('e'+k+'.mp3','u'+k+'.mp3');
 const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
 const isIOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 async function offlineUI(){
@@ -263,7 +292,7 @@ async function offlineUI(){
     let done=0;const todo=[];for(const f of AUD)if(!(await c.match(f)))todo.push(f);else done++;
     const tick=()=>{$('progBar').style.width=(done/AUD.length*100)+'%';msg.textContent=`Downloading… ${done} of ${AUD.length}`};tick();
     try{
-      for(const f of ['./','index.html','baqarah.json','amiri-quran.woff2','amiri-bold-ar.woff2','amiri-bold-lat.woff2','icon-180.png','manifest.webmanifest']){const r=await fetch(f,{cache:'reload'});if(r.ok)await (await caches.open('baq-shell')).put(f,r)}
+      for(const f of ['./','index.html','baqarah.json','tr.json','amiri-quran.woff2','amiri-bold-ar.woff2','amiri-bold-lat.woff2','icon-180.png','manifest.webmanifest']){const r=await fetch(f,{cache:'reload'});if(r.ok)await (await caches.open('baq-shell')).put(f,r)}
       for(const f of todo){const r=await fetch(f,{cache:'reload'});if(!r.ok)throw 0;await c.put(f,r);done++;tick()}
       box.classList.add('done');msg.textContent='✓ Saved on this phone. Works without internet.';btn.hidden=true;$('prog').style.display='none';
     }catch(e){msg.textContent='Download stopped. Check Wi-Fi and tap to continue.';btn.disabled=false;btn.textContent='Continue download'}
