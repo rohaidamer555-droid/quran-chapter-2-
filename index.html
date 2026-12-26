@@ -219,7 +219,7 @@ function playVerse(n,scroll){
   document.querySelectorAll('.v.on').forEach(x=>x.classList.remove('on'));
   cur=n;
   const el=$('v'+n);el.classList.add('on');
-  if(scroll)el.scrollIntoView({behavior:'smooth',block:'start'});
+  if(scroll)bring(el,true);
   startVerse();
   $('player').classList.add('show');
   saveSpot(n);setIcons();
@@ -269,15 +269,28 @@ wAud.addEventListener('ended',()=>{if(wAud.src.startsWith('blob:'))stopWord()});
 
 /* reading spot */
 function saveSpot(n){store.set('spot',n);if(PL)PL.reach(n)}
-let spotT;
-const io=new IntersectionObserver(es=>{for(const e of es)if(e.isIntersecting){clearTimeout(spotT);const n=+e.target.dataset.n;spotT=setTimeout(()=>saveSpot(n),800)}},{rootMargin:'-30% 0px -60% 0px'});
-function goTo(n){
-  n=Math.min(286,Math.max(1,n|0));const q=PL&&PL.PARTS.find(q=>q.from===n),el=$(q?'p'+q.n:'v'+n);if(!el)return;
-  // verses that were never on the screen only have a guessed height, so set the place again until it stays, or until the reader scrolls
-  let free=false;for(const e of ['wheel','touchstart','pointerdown','keydown'])addEventListener(e,()=>{free=true},{once:true,passive:true});
-  const hold=(times=25)=>{if(free||!times)return;el.scrollIntoView({block:'start'});setTimeout(hold,60,times-1)};hold();document.fonts.ready.then(()=>hold());
+// the verse being read is the first one in a narrow band, a third of the way down the screen
+let spotT,near=0;const band=new Set();
+const io=new IntersectionObserver(es=>{
+  for(const e of es)band[e.isIntersecting?'add':'delete'](+e.target.dataset.n);
+  if(band.size)near=Math.min(...band);
+  clearTimeout(spotT);if(near)spotT=setTimeout(()=>saveSpot(near),800);
+},{rootMargin:'-30% 0px -60% 0px'});
+function goTo(n){n=Math.min(286,Math.max(1,n|0));const q=PL&&PL.PARTS.find(q=>q.from===n),el=$(q?'p'+q.n:'v'+n);if(el)bring(el)}
+/* going to a verse. Verses that were never on the screen only have a guessed height, so it looks again until the place is right, or until the reader scrolls */
+let way=0;for(const e of ['wheel','touchstart','pointerdown','keydown'])addEventListener(e,()=>{way++},{passive:true});
+function bring(el,smooth){
+  const my=++way,put=()=>el.scrollIntoView({behavior:smooth?'smooth':'auto',block:'start'});let y,again=3;
+  const hold=(times=25)=>{if(my!==way||!times)return;put();setTimeout(hold,60,times-1)};
+  const look=()=>{
+    if(my!==way)return;
+    const was=y;y=Math.round(el.getBoundingClientRect().top);
+    if(y===was){if(!again--||Math.abs(y-parseFloat(getComputedStyle(el).scrollMarginTop))<3)return;put()} // it stands still, but not in the right place
+    setTimeout(look,120);
+  };
+  if(smooth){put();setTimeout(look,200)}else{hold();document.fonts.ready.then(()=>hold())}
 }
-new ResizeObserver(()=>root.style.setProperty('--bar',document.querySelector('.bar').offsetHeight+'px')).observe(document.querySelector('.bar'));
+new ResizeObserver(()=>root.style.setProperty('--bar',document.querySelector('.bar').offsetHeight+'px')).observe(document.querySelector('.bar')); // the height of the top buttons
 
 /* events */
 document.addEventListener('click',e=>{
