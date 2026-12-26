@@ -49,8 +49,11 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;color:inherit}
 .bism{font:400 calc(var(--ar)*1.05)/2 'Amiri Quran',serif;text-align:center;margin:18px 0 6px;direction:rtl}
 .juz{text-align:center;color:var(--gold);font:700 15px Amiri,serif;margin:26px 0 6px;letter-spacing:.02em}
 .juz::before,.juz::after{content:"";display:inline-block;width:48px;height:1px;background:var(--gold);vertical-align:middle;margin:0 10px;opacity:.5}
-.v{padding:18px 4px 16px;border-bottom:1px solid var(--line);content-visibility:auto;contain-intrinsic-size:auto 220px;scroll-margin-top:70px;border-radius:10px;transition:background .3s}
+.v{padding:18px 4px 16px;border-bottom:1px solid var(--line);content-visibility:auto;contain-intrinsic-size:auto 220px;scroll-margin-top:calc(var(--bar,62px) + 8px);border-radius:10px;transition:background .3s}
 .v.on{background:var(--hl)}
+.part{scroll-margin-top:calc(var(--bar,62px) + 14px)}
+.pend{margin:22px auto 34px;max-width:420px;border:1px solid var(--line);background:var(--card);border-radius:14px;padding:14px;text-align:center}
+.pend p{margin:0 0 10px;color:var(--soft);font-size:15px}.pend .btn{border-color:var(--gold)}
 .vh{display:flex;align-items:center;gap:8px;margin-bottom:6px}
 .num{font:600 13px system-ui,sans-serif;color:var(--gold)}
 .vh .sp{flex:1}
@@ -113,6 +116,8 @@ footer{color:var(--soft);font-size:13px;text-align:center;padding:30px 0 calc(90
   <button class="ic" id="pNext" aria-label="Next verse"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
   <button class="ic" id="pStop" aria-label="Stop"><svg viewBox="0 0 24 24"><path d="M6 6h12v12H6z"/></svg></button>
 </div>
+<script src="/namaz.js?v=3"></script>
+<script src="/plan.js?v=1"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -122,6 +127,8 @@ const PLAY='<path d="M7 5v14l12-7z"/>',PAUSE='<path d="M6 5h4v14H6zM14 5h4v14h-4
 const store={get(k,d){try{const v=localStorage.getItem('baq-'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('baq-'+k,JSON.stringify(v))}catch(e){}}};
 let D=[],size=store.get('size',null),cur=0,queue=[],qi=0,loading=false,run=0;
 const root=document.documentElement;
+// the daily plan (/plan.js): only shown if it was started on the My Quran home page
+const PL=window.Plan&&Plan.today().on?Plan:null;
 if(size)root.style.setProperty('--ar',size+'px');
 const audio=new Audio();audio.preload='none';
 const wAud=new Audio();wAud.preload='none';
@@ -151,15 +158,35 @@ setInterval(()=>{
 function render(){
   let html='',lastJ=0;
   for(const v of D){
+    const first=PL&&PL.PARTS.find(q=>q.from===v.n),last=PL&&PL.PARTS.find(q=>q.to===v.n);
+    if(first&&v.n>1)html+=partTitle(first);
     if(v.j!==lastJ){if(lastJ)html+=`<div class="juz">Juz ${v.j}</div>`;lastJ=v.j}
     const words=v.w.map((w,i)=>`<span class="w" tabindex="0" data-v="${v.n}" data-i="${i}">${esc(w[0])}<small>${esc(w[1])}</small></span>`).join(' ');
     html+=`<section class="v" id="v${v.n}" data-n="${v.n}">
 <div class="vh"><span class="num">${v.n}</span><span class="sp"></span><button class="ic vplay" data-n="${v.n}" aria-label="Play verse ${v.n}"><svg viewBox="0 0 24 24">${PLAY}</svg></button></div>
 <div class="arabic">${words} <span class="end">﴿${arNum(v.n)}﴾</span></div>
 <div class="tr">${esc(v.t)}</div><div class="mn">${esc(v.m)}</div></section>`;
+    if(last)html+=`<div class="pend" id="e${last.n}"></div>`;
   }
   $('list').innerHTML=html;
+  if(PL){document.querySelector('.bism').insertAdjacentHTML('beforebegin',partTitle(PL.PARTS[0]));drawPlan()}
 }
+
+/* the daily plan: a title where a part starts, a button where it ends */
+const partTitle=q=>`<div class="juz part" id="p${q.n}">Part ${q.n} of 5 · after ${q.after}</div>`;
+function drawPlan(){
+  if(!PL)return;
+  const s=PL.today(),n=s.done.length,q=PL.next(s),run=PL.streak(s);
+  for(const x of PL.PARTS){
+    const read=s.done.includes(x.n);
+    $('e'+x.n).innerHTML=`<p>${!q?`Alhamdulillah, you finished Surah Baqarah today.${run>1?` ${run} days in a row.`:''}`:read?`${n} of 5 parts read today`:`End of part ${x.n} · verses ${x.from} to ${x.to}`}</p><button class="btn pdone" data-n="${x.n}" aria-pressed="${read}">${read?`✓ Part ${x.n} is read`:'I have read this part'}</button>`;
+  }
+  const here=q&&s.at>q.from&&s.at<=q.to?s.at:0;
+  if(q)resume(`Part ${q.n} of 5 · ${here?`continue at verse ${here}`:`start at verse ${q.from}`}`,here||q.from);else $('resume').style.display='none';
+}
+function resume(text,n){$('resume').style.display='block';$('resumeBtn').textContent=text;$('resumeBtn').onclick=()=>{goTo(n);if(!PL)$('resume').style.display='none'}}
+// the end of a part that is not marked yet: the audio stops there
+const partEnd=n=>{const q=PL&&PL.PARTS.find(q=>q.to===n);return q&&!PL.today().done.includes(q.n)?$('e'+q.n):null};
 
 /* word audio: slices of a packed clip file */
 function stopWord(){wAud.pause();if(wEl){wEl.classList.remove('play');wEl=null}}
@@ -233,22 +260,32 @@ function playPart(){
 }
 function partDone(){if(qi<queue.length-1){qi++;playPart()}else verseDone()}
 function verseDone(){
-  if($('tCont').getAttribute('aria-pressed')==='true'&&cur<D.length)playVerse(cur+1,true);else stopVerse(false);
+  const go=$('tCont').getAttribute('aria-pressed')==='true',end=go&&partEnd(cur);
+  if(go&&!end&&cur<D.length)playVerse(cur+1,true);else stopVerse(false);
+  if(end)end.scrollIntoView({behavior:'smooth',block:'center'});
 }
 audio.addEventListener('ended',()=>{if(cur&&!loading&&audio.src.startsWith('blob:'))partDone()});
 wAud.addEventListener('ended',()=>{if(wAud.src.startsWith('blob:'))stopWord()});
 
 /* reading spot */
-function saveSpot(n){store.set('spot',n)}
+function saveSpot(n){store.set('spot',n);if(PL)PL.reach(n)}
 let spotT;
 const io=new IntersectionObserver(es=>{for(const e of es)if(e.isIntersecting){clearTimeout(spotT);const n=+e.target.dataset.n;spotT=setTimeout(()=>saveSpot(n),800)}},{rootMargin:'-30% 0px -60% 0px'});
-function goTo(n){n=Math.min(286,Math.max(1,n|0));const el=$('v'+n);if(el)el.scrollIntoView({block:'start'})}
+function goTo(n){
+  n=Math.min(286,Math.max(1,n|0));const q=PL&&PL.PARTS.find(q=>q.from===n),el=$(q?'p'+q.n:'v'+n);if(!el)return;
+  // verses that were never on the screen only have a guessed height, so set the place again until it stays, or until the reader scrolls
+  let free=false;for(const e of ['wheel','touchstart','pointerdown','keydown'])addEventListener(e,()=>{free=true},{once:true,passive:true});
+  const hold=(times=25)=>{if(free||!times)return;el.scrollIntoView({block:'start'});setTimeout(hold,60,times-1)};hold();document.fonts.ready.then(()=>hold());
+}
+new ResizeObserver(()=>root.style.setProperty('--bar',document.querySelector('.bar').offsetHeight+'px')).observe(document.querySelector('.bar'));
 
 /* events */
 document.addEventListener('click',e=>{
   if(e.target.closest('.w,.vplay,.player'))unlock(audio),unlock(wAud);
   const w=e.target.closest('.w');
   if(w){const n=+w.dataset.v,i=+w.dataset.i,d=D[n-1];playWord(n,i,w);showTip(w,d.w[i][1],d.w[i][2]||'');return}
+  const d=e.target.closest('.pdone');
+  if(d){PL.mark(+d.dataset.n,d.getAttribute('aria-pressed')!=='true').then(()=>Namaz.renew()).catch(()=>{});drawPlan();return}
   const b=e.target.closest('.vplay');
   if(b){const n=+b.dataset.n;if(cur===n&&!audio.paused)audio.pause();else if(cur===n&&!loading&&audio.currentTime<vEnd-0.1)audio.play();else playVerse(n,false)}
 });
@@ -258,6 +295,7 @@ function toggle(id,key,cls,target){
   const apply=v=>{b.setAttribute('aria-pressed',v);if(cls)target.classList.toggle(cls,v);store.set(key,v)};
   apply(on);b.addEventListener('click',()=>apply(b.getAttribute('aria-pressed')!=='true'));
 }
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&D.length)drawPlan()}); // a new day may have started
 toggle('tWord','word','wt',$('list'));toggle('tMean','mean','showmn',$('list'));toggle('tCont','cont');
 const LK='quran-lang'; // shared by every surah
 try{const l=localStorage.getItem(LK);if(l&&[...$('lang').options].some(o=>o.value===l))$('lang').value=l}catch(e){}
@@ -307,7 +345,7 @@ fetch('baqarah.json').then(r=>r.json()).then(d=>{
   const spot=store.get('spot',0);
   const h=/^#v(\d+)$/.exec(location.hash);
   if(h)goTo(+h[1]);
-  else if(spot>1){$('resume').style.display='block';$('resumeBtn').textContent=`Continue from verse ${spot}`;$('resumeBtn').onclick=()=>{goTo(spot);$('resume').style.display='none'}}
+  else if(spot>1&&!PL)resume(`Continue from verse ${spot}`,spot);
 }).catch(()=>{$('load').textContent='Could not load the verses. Check your connection and reload.'});
 }
 </script>
