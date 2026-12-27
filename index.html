@@ -74,6 +74,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;color:inherit}
 .tip.show{opacity:1}
 .player{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:6;background:var(--ink);color:var(--bg);border-radius:30px;padding:6px 8px 6px 16px;display:none;align-items:center;gap:10px;font-size:14px;white-space:nowrap;box-shadow:0 6px 24px rgba(0,0,0,.25)}
 .player.show{display:flex}
+#pLabel{width:6em;text-align:center;line-height:1.25}#pLabel small{display:block;font-size:12px;opacity:.8}
 .player .ic{background:transparent;border-color:color-mix(in srgb,var(--bg) 35%,transparent);color:var(--bg)}
 .load{text-align:center;color:var(--soft);padding:60px 0}
 footer{color:var(--soft);font-size:13px;text-align:center;padding:30px 0 calc(90px + env(safe-area-inset-bottom))}
@@ -130,8 +131,7 @@ const root=document.documentElement;
 // the daily plan (/plan.js): only shown if it was started on the My Quran home page
 const PL=window.Plan&&Plan.today().on?Plan:null;
 if(size)root.style.setProperty('--ar',size+'px');
-const audio=new Audio();audio.preload='none';
-const wAud=new Audio();wAud.preload='none';
+const audio=new Audio(),wAud=new Audio();audio.preload=wAud.preload='auto'; // not 'none': Safari then loads the sound only after a second tap
 const LAG=0.05;let vEnd=0,wEnd=0,wEl=null;
 const SIL='data:audio/wav;base64,UklGRmQGAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YUAGAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
 const blobs={};let token=0;
@@ -231,7 +231,10 @@ function stopVerse(hide){
 }
 audio.addEventListener('play',setIcons);audio.addEventListener('pause',setIcons);
 /* one verse = a queue of parts: a = Arabic, e = English, u = Urdu */
-const LNAME={a:'',e:' · English',u:' · Urdu'};
+const LNAME={a:'Arabic',e:'English',u:'Urdu'};
+// the label has two short lines and one fixed width, so the buttons beside it never move
+const label=(n,note)=>{$('pLabel').innerHTML='Verse '+n+(note?'<small>'+note+'</small>':'')};
+const partName=c=>queue.every(x=>x==='a')?'':LNAME[c];
 let TR=null,trWait=null;
 const loadTR=()=>TR?Promise.resolve(TR):trWait||(trWait=fetch('tr.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(d=>TR=d).catch(e=>{trWait=null;throw e}));
 const partOf=(c,n)=>c==='a'?Promise.resolve(['v'+D[n-1].a[0]+'.mp3',D[n-1].a[1],D[n-1].a[2]]):loadTR().then(t=>{const x=t[c][n-1];return [c+x[0]+'.mp3',x[1],x[2]]});
@@ -243,19 +246,19 @@ function startVerse(){
 }
 function playPart(){
   const n=cur,c=queue[qi],my=++run;token++;audio.pause();vEnd=Infinity;loading=true;
-  $('pLabel').textContent='Verse '+n+LNAME[c];
+  label(n,partName(c));
   partOf(c,n).then(([f,st,d])=>{
     if(my!==run)return;
-    return seekPlay(audio,f,Math.max(0,st+LAG-0.02),()=>{$('pLabel').textContent='Loading audio…'}).then(ok=>{
+    return seekPlay(audio,f,Math.max(0,st+LAG-0.02),()=>label(n,'Loading…')).then(ok=>{
       if(!ok||my!==run)return;
-      loading=false;vEnd=st+LAG+d+0.05;$('pLabel').textContent='Verse '+n+LNAME[c];
+      loading=false;vEnd=st+LAG+d+0.05;label(n,partName(c));
       for(const x of new Set(queue))for(const m of [n,Math.min(D.length,n+20)])partOf(x,m).then(q=>blobUrl(q[0])).catch(()=>{});
     });
   }).catch(()=>{
     if(my!==run)return;
     loading=false;
     if(c!=='a'&&queue.includes('a')){partDone();return} // translation not saved and no internet: carry on in Arabic
-    $('pLabel').textContent='Verse '+n+LNAME[c]+' · no connection';
+    label(n,'No connection');
   });
 }
 function partDone(){if(qi<queue.length-1){qi++;playPart()}else verseDone()}
