@@ -117,8 +117,9 @@ footer{color:var(--soft);font-size:13px;text-align:center;padding:30px 0 calc(90
   <button class="ic" id="pNext" aria-label="Next verse"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
   <button class="ic" id="pStop" aria-label="Stop"><svg viewBox="0 0 24 24"><path d="M6 6h12v12H6z"/></svg></button>
 </div>
-<script src="/namaz.js?v=3"></script>
+<script src="/namaz.js?v=4"></script>
 <script src="/plan.js?v=1"></script>
+<script src="/azaan.js?v=1" defer></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -230,6 +231,9 @@ function stopVerse(hide){
   setIcons();
 }
 audio.addEventListener('play',setIcons);audio.addEventListener('pause',setIcons);
+// the azaan (azaan.js, shared with the My Quran home page) stops the recitation; a new recitation stops the azaan
+addEventListener('azaan',e=>{if(!audio.paused||!wAud.paused||loading)e.preventDefault();stopWord();stopVerse(false)});
+for(const a of [audio,wAud])a.addEventListener('play',()=>{if(window.Azaan&&!a.paused)Azaan.stop()});
 /* one verse = a queue of parts: a = Arabic, e = English, u = Urdu */
 const LNAME={a:'Arabic',e:'English',u:'Urdu'};
 // the label has two short lines and one fixed width, so the buttons beside it never move

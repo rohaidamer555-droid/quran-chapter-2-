@@ -11,8 +11,8 @@ self.addEventListener('fetch',e=>{
     e.respondWith(caches.match(req,{ignoreSearch:true}).then(hit=>hit||fetch(req).then(r=>{if(r.ok&&r.status===200){const cp=r.clone();caches.open('baq-audio-v1').then(c=>c.put(req,cp))}return r})));
     return;
   }
-  if(url.pathname==='/namaz.js'||url.pathname==='/plan.js'){
-    // the code of the daily plan, shared with the My Quran home page: fresh when online, saved copy when offline
+  if(/^\/[\w-]+\.js$/.test(url.pathname)){
+    // code shared with the My Quran home page (namaz times, azaan, daily plan): fresh when online, saved copy when offline
     e.respondWith(fetch(req).then(r=>{if(r.ok&&r.status===200){const cp=r.clone();caches.open(SHELL).then(c=>c.put(url.pathname,cp))}return r}).catch(()=>caches.match(url.pathname).then(hit=>hit||Response.error())));
     return;
   }
